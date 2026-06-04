@@ -1,0 +1,17 @@
+# Exclude medical dataset scans
+asset/
+
+# Python cache files
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Workspace scratch files and logs
+scratch/
+.system_generated/
+*.log
+
+# Operating system files
+.DS_Store
+Thumbs.db

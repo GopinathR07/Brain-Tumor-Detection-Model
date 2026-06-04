@@ -1,0 +1,11 @@
+Brain Tumor Detection Model Evaluation Summary
+=============================================
+Test Accuracy: 97.37%
+Precision (Positive Predictive Value): 100.00%
+Recall (Sensitivity / True Positive Rate): 95.83%
+Specificity (True Negative Rate): 100.00%
+F1-score: 97.87%
+
+Confusion Matrix:
+True Neg (No Tumor): 14 | False Pos: 0
+False Neg: 1 | True Pos (Tumor): 23

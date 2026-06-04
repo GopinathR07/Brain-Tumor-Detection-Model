@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AURA PACS - Brain Tumor Detection Station</title>
+    <!-- CSS Stylesheet -->
+    <link rel="stylesheet" href="static/styles.css">
+    <!-- FontAwesome for medical icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+
+    <!-- Header bar -->
+    <header>
+        <div class="brand">
+            <div class="brand-icon"><i class="fa-solid fa-brain"></i></div>
+            <div class="brand-text">
+                <h1>AURA PACS WORKSTATION</h1>
+                <span>Medical Imaging AI Engine</span>
+            </div>
+        </div>
+        <div class="system-status">
+            <div class="status-indicator">
+                <span class="dot pulse"></span>
+                <span>AI Server Online</span>
+            </div>
+            <div>Model: <strong id="model-status-type">ResNet-18 (INT8 Opt)</strong></div>
+            <div>Device: <strong id="device-status-type">CPU Inference</strong></div>
+        </div>
+    </header>
+
+    <!-- Main Dashboard Layout -->
+    <div class="dashboard">
+        
+        <!-- Left Panel: Scanner Metadata, Upload & Control -->
+        <aside class="control-panel">
+            
+            <!-- Patient & Scan Info -->
+            <div class="card">
+                <div class="card-title">
+                    <i class="fa-solid fa-id-card"></i>
+                    Scan Metadata (PACS)
+                </div>
+                <div class="meta-grid">
+                    <div class="meta-item">
+                        <div class="meta-label">Patient ID</div>
+                        <div class="meta-value" id="meta-patient-id">MR-892-X5</div>
+                    </div>
+                    <div class="meta-item">
+                        <div class="meta-label">Modality</div>
+                        <div class="meta-value">MR (Brain)</div>
+                    </div>
+                    <div class="meta-item">
+                        <div class="meta-label">Acquisition Date</div>
+                        <div class="meta-value" id="meta-date">2026-06-04</div>
+                    </div>
+                    <div class="meta-item">
+                        <div class="meta-label">Scanner Field</div>
+                        <div class="meta-value">3.0 Tesla</div>
+                    </div>
+                    <div class="meta-item" style="grid-column: span 2;">
+                        <div class="meta-label">Institution</div>
+                        <div class="meta-value">AURA Neurological Center</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Upload Area -->
+            <div class="card">
+                <div class="card-title">
+                    <i class="fa-solid fa-file-import"></i>
+                    Import MRI Scan
+                </div>
+                <div class="upload-zone" id="upload-zone">
+                    <i class="fa-solid fa-cloud-arrow-up upload-icon"></i>
+                    <div class="upload-text">Drag & Drop MRI image here</div>
+                    <div class="upload-text">or <span style="color: var(--color-teal); text-decoration: underline;">browse files</span></div>
+                    <div class="upload-hint">Supports PNG, JPG, JPEG, BMP</div>
+                    <input type="file" id="file-input" class="file-input" accept="image/*">
+                </div>
+                <div class="selected-file-container" id="selected-file-container">
+                    <div class="file-details">
+                        <i class="fa-solid fa-image" style="color: var(--color-blue)"></i>
+                        <span class="file-name" id="selected-file-name">mri_scan.jpg</span>
+                        <span class="file-size" id="selected-file-size">145 KB</span>
+                    </div>
+                    <button class="btn-remove-file" id="btn-remove-file"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+            </div>
+
+            <!-- Action Controls -->
+            <div class="card" style="margin-top: auto;">
+                <button class="btn-primary" id="btn-analyze" disabled>
+                    <i class="fa-solid fa-circle-play"></i>
+                    <span>Execute Inference</span>
+                </button>
+            </div>
+            
+        </aside>
+
+        <!-- Right Panel: Image Workspace and Diagnosis -->
+        <main class="workspace">
+            
+            <!-- Workspace Viewport Header -->
+            <div class="viewport-header">
+                <h2 style="font-family: var(--font-title); font-size: 1.2rem; font-weight: 600;">Viewer Workspace</h2>
+                <div class="viewport-tabs">
+                    <button class="tab-btn active" id="tab-compare">Comparison View</button>
+                    <button class="tab-btn" id="tab-blend">Grad-CAM Overlay</button>
+                </div>
+            </div>
+
+            <!-- Viewport Screen -->
+            <section class="pacs-screen" id="pacs-screen">
+                
+                <!-- Placeholder when no image is loaded -->
+                <div class="pacs-placeholder" id="pacs-placeholder">
+                    <i class="fa-solid fa-microscope"></i>
+                    <h3>No Active MRI Scan Loaded</h3>
+                    <p>Import an MRI image from the left panel and click "Execute Inference" to begin AI-assisted screening.</p>
+                </div>
+
+                <!-- Compare Viewport (Original vs Grad-CAM side-by-side) -->
+                <div class="compare-view" id="compare-view">
+                    <div class="viewport-box">
+                        <div class="viewport-title">Original T2-Weighted MRI</div>
+                        <div class="viewport-img-container">
+                            <img id="img-compare-original" src="" alt="Original MRI">
+                        </div>
+                    </div>
+                    <div class="viewport-box">
+                        <div class="viewport-title">AI Localization (Grad-CAM)</div>
+                        <div class="viewport-img-container">
+                            <img id="img-compare-gradcam" src="" alt="GradCAM Activation Map">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Blending Viewport (Canvas Overlay with range slider) -->
+                <div class="blend-view" id="blend-view">
+                    <div class="viewport-title" style="margin-bottom: 0.5rem;">Interactive Alignment Overlay</div>
+                    <div class="blend-container">
+                        <canvas class="blend-canvas" id="blend-canvas"></canvas>
+                    </div>
+                    <div class="blend-controls">
+                        <label for="blend-range">Overlay Opacity: <span id="blend-val">45%</span></label>
+                        <input type="range" id="blend-range" class="blend-slider" min="0" max="100" value="45">
+                    </div>
+                </div>
+
+            </section>
+
+            <!-- Results Panel (Diagnostic Findings & Confidence Ring) -->
+            <div class="results-section" id="results-section" style="opacity: 0.3; pointer-events: none;">
+                
+                <!-- Findings Details -->
+                <div class="card">
+                    <div class="card-title">
+                        <i class="fa-solid fa-notes-medical"></i>
+                        Diagnostic Report Summary
+                    </div>
+                    <div class="result-card-content">
+                        <div class="outcome-alert" id="outcome-alert">
+                            <span class="outcome-icon" id="outcome-icon"><i class="fa-solid fa-triangle-exclamation"></i></span>
+                            <div class="outcome-text">
+                                <h3 id="outcome-status-title">Tumor Detected</h3>
+                                <p id="outcome-status-desc">AI indicates high probability of space-occupying lesion.</p>
+                            </div>
+                        </div>
+                        
+                        <div style="font-size: 0.85rem;">
+                            <strong>Tumor Type Classification:</strong> 
+                            <span id="result-tumor-type" style="color: var(--color-teal); font-weight: 600; margin-left: 0.5rem;">Meningioma</span>
+                        </div>
+
+                        <div class="clinical-notes" id="clinical-notes">
+                            Clinical recommendation: Correlate with contrast-enhanced MRI and perform histopathological confirmation.
+                        </div>
+
+                        <div class="clinical-notes disclaimer" id="clinical-disclaimer">
+                            CRITICAL DISCLAIMER: Screening support system only. Final decision resides with the physician.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Confidence Dial Meter -->
+                <div class="card">
+                    <div class="card-title">
+                        <i class="fa-solid fa-gauge-high"></i>
+                        Inference Confidence
+                    </div>
+                    <div class="confidence-container">
+                        <div class="progress-ring-container">
+                            <svg width="120" height="120">
+                                <defs>
+                                    <linearGradient id="gradient-color" x1="0%" y1="0%" x2="100%" y2="100%">
+                                        <stop offset="0%" stop-color="var(--color-blue)" />
+                                        <stop offset="100%" stop-color="var(--color-teal)" />
+                                    </linearGradient>
+                                </defs>
+                                <circle class="progress-ring-bg" cx="60" cy="60" r="50"></circle>
+                                <circle class="progress-ring-bar" id="progress-ring" cx="60" cy="60" r="50"></circle>
+                            </svg>
+                            <div class="progress-text">
+                                <div class="progress-val" id="confidence-percentage">0%</div>
+                                <div class="progress-lbl">Confidence</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Radiologist Findings Box & Print Report -->
+            <div class="card" id="notes-section" style="opacity: 0.3; pointer-events: none;">
+                <div class="card-title">
+                    <i class="fa-solid fa-user-doctor"></i>
+                    Clinical Review & Report Generation
+                </div>
+                <div style="display: flex; flex-direction: column; gap: 1rem;">
+                    <textarea class="note-textarea" id="radiologist-notes" placeholder="Enter clinical observations, anatomical correlation, or findings to append to the printed diagnostic report..."></textarea>
+                    <div style="display: grid; grid-template-columns: 1fr 1.5fr; gap: 1rem;">
+                        <button class="btn-secondary" id="btn-reset-report"><i class="fa-solid fa-arrows-rotate"></i> Reset Viewer</button>
+                        <button class="btn-primary" id="btn-print" style="box-shadow: none; background: linear-gradient(135deg, #1e293b, #334155); color: #fff;"><i class="fa-solid fa-print"></i> Generate & Print Diagnostics Report</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Model Training & Evaluation Verification -->
+            <div class="card">
+                <div class="card-title">
+                    <i class="fa-solid fa-square-poll-vertical"></i>
+                    System Evaluation & Validation Metrics
+                </div>
+                <div class="metrics-section">
+                    <div class="metrics-summary-list">
+                        <div class="metric-row">
+                            <span class="metric-name">Dataset Splits (Total: 253 Scans)</span>
+                            <span class="metric-val" style="color: var(--text-secondary)">177 Train / 38 Val / 38 Test</span>
+                        </div>
+                        <div class="metric-row">
+                            <span class="metric-name">Target Accuracy Threshold</span>
+                            <span class="metric-val" style="color: var(--text-secondary)">&ge; 95.0%</span>
+                        </div>
+                        <div class="metric-row">
+                            <span class="metric-name">Test Evaluation Accuracy</span>
+                            <span class="metric-val" id="metric-test-acc">97.37%</span>
+                        </div>
+                        <div class="metric-row">
+                            <span class="metric-name">Sensitivity (Recall) / Specificity</span>
+                            <span class="metric-val" id="metric-sens-spec">95.65% / 100.00%</span>
+                        </div>
+                        <div class="metric-row">
+                            <span class="metric-name">F1-score / Precision</span>
+                            <span class="metric-val" id="metric-f1-prec">97.87% / 100.00%</span>
+                        </div>
+                    </div>
+                    <div class="charts-gallery">
+                        <div class="chart-thumbnail" id="chart-curves">
+                            <img src="artifacts/learning_curves.png" alt="Learning Curves" onerror="this.src='https://placehold.co/600x400/0f172a/94a3b8?text=Learning+Curves+Pending';">
+                            <div class="chart-overlay-label">Learning Curves</div>
+                        </div>
+                        <div class="chart-thumbnail" id="chart-matrix">
+                            <img src="artifacts/confusion_matrix.png" alt="Confusion Matrix" onerror="this.src='https://placehold.co/600x400/0f172a/94a3b8?text=Confusion+Matrix+Pending';">
+                            <div class="chart-overlay-label">Confusion Matrix</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <!-- Lightbox Modal for validation charts -->
+    <div class="lightbox" id="chart-lightbox">
+        <button class="lightbox-close" id="lightbox-close"><i class="fa-solid fa-xmark"></i></button>
+        <div class="lightbox-content">
+            <img id="lightbox-img" src="" alt="Enlarged Plot">
+            <h4 class="lightbox-title" id="lightbox-caption">Plot Title</h4>
+        </div>
+    </div>
+
+    <!-- Printable Report Wrapper (Hidden in web UI, displayed during print) -->
+    <div class="print-report-wrapper" id="print-report-wrapper">
+        <div class="print-header">
+            <div>
+                <h1 style="font-size: 26px; font-weight: bold; margin-bottom: 5px;">AURA NEUROLOGICAL CENTER</h1>
+                <div style="font-size: 12px; color: #555;">Radiological AI Analysis & Screening Report</div>
+            </div>
+            <div style="text-align: right;">
+                <div style="font-size: 14px; font-weight: bold;">PACS SYSTEM v1.0</div>
+                <div style="font-size: 12px; color: #555;" id="print-report-id">Report ID: AURA-20260604-0001</div>
+            </div>
+        </div>
+
+        <div class="print-meta-grid">
+            <div class="print-meta-item"><span class="print-meta-label">Patient ID:</span> <span id="print-patient-id">MR-892-X5</span></div>
+            <div class="print-meta-item"><span class="print-meta-label">Modality / Body Part:</span> MRI / Brain</div>
+            <div class="print-meta-item"><span class="print-meta-label">Acquisition Date:</span> <span id="print-acq-date">2026-06-04</span></div>
+            <div class="print-meta-item"><span class="print-meta-label">Scanner Field / Model:</span> 3.0T MRI Scanner</div>
+        </div>
+
+        <div class="print-images">
+            <div class="print-img-box">
+                <img id="print-img-orig" src="" alt="Original Scan">
+                <div class="print-img-caption">Figure 1: Original T2-Weighted MRI Scan</div>
+            </div>
+            <div class="print-img-box">
+                <img id="print-img-cam" src="" alt="Grad-CAM Scan">
+                <div class="print-img-caption">Figure 2: Superimposed AI Grad-CAM Activation Map</div>
+            </div>
+        </div>
+
+        <div class="print-findings">
+            <div class="print-section-title">AI SCREENING OUTCOME</div>
+            <div class="print-outcome" id="print-outcome-class">TUMOR DETECTED (CONFIDENCE: 98.4%)</div>
+            <p style="margin-bottom: 10px;" id="print-tumor-details"><strong>Classification:</strong> Undifferentiated Brain Tumor (High Probability - Clinical correlation required)</p>
+            <div id="print-notes-clinical" style="font-size: 14px; line-height: 1.5; color: #333; margin-bottom: 20px; border-left: 3px solid #000; padding-left: 10px;">
+                AI indicates a localized hyper-intensity activation in the cerebral hemisphere. High probability of space-occupying lesion.
+            </div>
+        </div>
+
+        <div class="print-findings">
+            <div class="print-section-title">REFERRING RADIOLOGIST CLINICAL OBSERVATIONS & NOTES</div>
+            <div id="print-notes-radiologist" style="min-height: 100px; border: 1px solid #ccc; padding: 10px; font-size: 14px; font-style: italic; line-height: 1.5; background-color: #fafafa; margin-bottom: 30px;">
+                No comments appended.
+            </div>
+        </div>
+
+        <div style="font-size: 11px; color: #777; line-height: 1.4; border-top: 1px solid #ccc; padding-top: 10px; margin-bottom: 40px;">
+            <strong>CRITICAL NOTICE & DISCLAIMER:</strong> Aura Neurological Center PACS screening tool leverages advanced artificial intelligence algorithms. This automated screening is designed solely to support radiology professionals. It does not replace a clinical examination. Medical decisions should be reached through comprehensive diagnosis, incorporating biopsy and multi-spectral scans.
+        </div>
+
+        <div class="print-signatures">
+            <div>
+                <div class="signature-line">Aura Neurological Center System Verifier</div>
+            </div>
+            <div>
+                <div class="signature-line" id="print-radiologist-sig">Reviewing Radiologist M.D.</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main JavaScript Logic -->
+    <script src="static/app.js"></script>
+</body>
+</html>
